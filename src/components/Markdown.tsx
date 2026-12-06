@@ -1,45 +1,26 @@
 import {
   Children,
   cloneElement,
-  Fragment,
   isValidElement,
   type ReactNode,
 } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { highlightMarkFromMarkdown } from "mdast-util-highlight-mark";
+import { highlightMark } from "micromark-extension-highlight-mark";
+import type { Processor } from "unified";
+import type {} from "remark-parse";
 
 // Отрисовка markdown-теории урока в стиле проекта. Tailwind сбрасывает
 // дефолтные стили тегов, поэтому каждому элементу задаём вид явно.
 // react-markdown не вставляет сырой HTML из текста — безопасно по XSS.
 
-// ── Жёлтый маркер `==текст==` ──
-// Кнопка-маркер в тулбаре редактора пишет выделение именно так
-// (синтаксис highlight-mark). react-markdown его не знает и оставляет
-// текстом, поэтому режем текстовые узлы сами и оборачиваем в <mark>.
-const HIGHLIGHT = /==([^=\n]+?)==/g;
-
-function highlightChildren(children: ReactNode): ReactNode {
-  return Children.map(children, (child) => {
-    if (typeof child !== "string" || !child.includes("==")) return child;
-    const parts: ReactNode[] = [];
-    let last = 0;
-    for (const match of child.matchAll(HIGHLIGHT)) {
-      const index = match.index ?? 0;
-      if (index > last) parts.push(child.slice(last, index));
-      parts.push(
-        <mark
-          key={index}
-          className="lesson-highlight rounded px-1 py-0.5 font-bold"
-        >
-          {match[1]}
-        </mark>,
-      );
-      last = index + match[0].length;
-    }
-    if (parts.length === 0) return child;
-    if (last < child.length) parts.push(child.slice(last));
-    return <Fragment>{parts}</Fragment>;
-  });
+// Тот же синтаксис подсветки, что у MDXEditor. Разбор до рендера
+// сохраняет вложенное форматирование и учитывает код и экранирование.
+function remarkHighlight(this: Processor) {
+  const data = this.data();
+  (data.micromarkExtensions ??= []).push(highlightMark());
+  (data.fromMarkdownExtensions ??= []).push(highlightMarkFromMarkdown);
 }
 
 // ── Callout-панели: `> [!важно] текст` и `> [!инфо] текст` ──
@@ -89,6 +70,11 @@ function calloutOf(children: ReactNode): Callout | null {
 }
 
 const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
+  mark: ({ children }) => (
+    <mark className="lesson-highlight rounded px-1 py-0.5 font-bold">
+      {children}
+    </mark>
+  ),
   h1: (props) => (
     <h1
       className="mt-6 text-2xl font-extrabold text-neutral-700 lg:text-3xl"
@@ -107,10 +93,8 @@ const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
       {...props}
     />
   ),
-  p: ({ children, ...props }) => (
-    <p className="text-base leading-relaxed text-neutral-600 lg:text-lg" {...props}>
-      {highlightChildren(children)}
-    </p>
+  p: (props) => (
+    <p className="text-base leading-relaxed text-neutral-600 lg:text-lg" {...props} />
   ),
   ul: (props) => (
     <ul
@@ -124,12 +108,6 @@ const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
       {...props}
     />
   ),
-  li: ({ children, ...props }) => (
-    <li {...props}>{highlightChildren(children)}</li>
-  ),
-  em: ({ children, ...props }) => (
-    <em {...props}>{highlightChildren(children)}</em>
-  ),
   a: (props) => (
     <a
       className="font-bold text-sky-500 underline hover:text-sky-600"
@@ -138,10 +116,8 @@ const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
       {...props}
     />
   ),
-  strong: ({ children, ...props }) => (
-    <strong className="font-bold text-neutral-700" {...props}>
-      {highlightChildren(children)}
-    </strong>
+  strong: (props) => (
+    <strong className="font-bold text-neutral-700" {...props} />
   ),
   blockquote: ({ children, ...props }) => {
     const callout = calloutOf(children);
@@ -215,20 +191,31 @@ const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
       {...props}
     />
   ),
-  td: ({ children, ...props }) => (
+  td: (props) => (
     <td
       className="border-b border-neutral-100 px-3 py-2 align-top"
       {...props}
-    >
-      {highlightChildren(children)}
-    </td>
+    />
   ),
 };
 
 export function Markdown({ children }: { children: string }) {
   return (
     <div className="flex flex-col gap-y-4">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkHighlight]}
+        remarkRehypeOptions={{
+          handlers: {
+            highlight: (state, node) => ({
+              type: "element",
+              tagName: "mark",
+              properties: {},
+              children: state.all(node),
+            }),
+          },
+        }}
+        components={components}
+      >
         {directivesToCallouts(children)}
       </ReactMarkdown>
     </div>
