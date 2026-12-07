@@ -72,6 +72,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "esbuild": "^0.27.7",
+    "postcss": "^8.5.15",
     "prisma": "^7.8.0",
     "pyodide": "^0.28.3",
     "tailwindcss": "^4",

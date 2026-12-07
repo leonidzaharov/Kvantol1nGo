@@ -24,6 +24,7 @@ vi.mock("@/lib/server-guard", async () => {
 
 import { saveLesson } from "./lessons";
 import { PracticeContentSchema } from "../practice-content";
+import { parseLessonDocument } from "../lesson-document";
 
 const makePractice = (prompt = "2 + 2?") => PracticeContentSchema.parse({
   format: "practice-v1", theory: "# Начало\nКороткое объяснение", questions: [{
@@ -48,6 +49,14 @@ beforeEach(() => {
 });
 
 describe("save practice content", () => {
+  it.each(["classic", "practice-v1"])("сохраняет учебный HTML и ресурс без подмены: %s", async (format) => {
+    const theory = '```html\n<img src="https://example.com/hero.jpg" alt="Герой" style="width: 300px;">\n```\n\n[Герой](https://example.com/hero.jpg "kvantolingo:image")';
+    const content = { ...(format === "classic" ? classic : makePractice()), theory };
+    await expect(saveLesson(null, form(content, ""))).rejects.toThrow("REDIRECT");
+    const saved = mocks.tx.lesson.create.mock.calls[0][0].data.content;
+    expect(parseLessonDocument(saved)?.theory).toBe(theory);
+  });
+
   it("rejects unknown and damaged formats before database writes", async () => {
     expect(await saveLesson(null, form({ format: "practice-v2", questions: [] }))).toMatchObject({ error: expect.any(String) });
     expect(await saveLesson(null, form({ format: "practice-v1", questions: [] }))).toMatchObject({ error: expect.any(String) });

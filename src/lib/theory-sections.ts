@@ -22,20 +22,17 @@ function cleanHeadingTitle(raw: string): string {
  */
 function findHeadings(lines: string[]): MarkdownHeading[] {
   const headings: MarkdownHeading[] = [];
-  let fence: "```" | "~~~" | null = null;
+  let fence: { marker: string; length: number } | null = null;
 
   lines.forEach((line, index) => {
     const trimmed = line.trimStart();
+    const boundary = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence !== null) {
-      if (trimmed.startsWith(fence)) fence = null;
+      if (boundary && boundary[1][0] === fence.marker && boundary[1].length >= fence.length && boundary[2].trim() === "") fence = null;
       return;
     }
-    if (trimmed.startsWith("```")) {
-      fence = "```";
-      return;
-    }
-    if (trimmed.startsWith("~~~")) {
-      fence = "~~~";
+    if (boundary && (boundary[1][0] !== "`" || !boundary[2].includes("`"))) {
+      fence = { marker: boundary[1][0], length: boundary[1].length };
       return;
     }
 

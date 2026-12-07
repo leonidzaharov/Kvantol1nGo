@@ -10,6 +10,8 @@ import { highlightMarkFromMarkdown } from "mdast-util-highlight-mark";
 import { highlightMark } from "micromark-extension-highlight-mark";
 import type { Processor } from "unified";
 import type {} from "remark-parse";
+import { IMAGE_RESOURCE_TITLE, isImageResourceUrl } from "@/lib/lesson-resources";
+import { LessonImageResource } from "./lesson-image-resource";
 
 // Отрисовка markdown-теории урока в стиле проекта. Tailwind сбрасывает
 // дефолтные стили тегов, поэтому каждому элементу задаём вид явно.
@@ -108,13 +110,16 @@ const components: React.ComponentProps<typeof ReactMarkdown>["components"] = {
       {...props}
     />
   ),
-  a: (props) => (
+  a: ({ href, title, children }) => title === IMAGE_RESOURCE_TITLE && href && isImageResourceUrl(href) ? (
+    <LessonImageResource url={href}>{children}</LessonImageResource>
+  ) : (
     <a
       className="font-bold text-sky-500 underline hover:text-sky-600"
       target="_blank"
       rel="noopener noreferrer"
-      {...props}
-    />
+      href={href}
+      title={title}
+    >{children}</a>
   ),
   strong: (props) => (
     <strong className="font-bold text-neutral-700" {...props} />

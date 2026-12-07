@@ -3,6 +3,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Markdown } from "./Markdown";
 
+describe("ресурсы преподавателя", () => {
+  it("показывает действия только для явно отмеченного ресурса", () => {
+    const url = "https://example.com/image.jpg?size=large&v=1";
+    const html = renderToStaticMarkup(createElement(Markdown, null,
+      `[Шрек](${url} "kvantolingo:image")\n\n[Обычная ссылка](${url})\n\n\`[Пример](${url} "kvantolingo:image")\``,
+    ));
+    expect(html.match(/Скопировать адрес/g)).toHaveLength(1);
+    expect(html).toContain("Открыть картинку");
+    expect(html).toContain('rel="noopener noreferrer"');
+  });
+
+  it.each(["javascript:alert(1)", "data:image/svg+xml,test", "//example.com/a.png", "/media/example.png"])("не даёт копировать неподготовленный адрес %s", (url) => {
+    const html = renderToStaticMarkup(createElement(Markdown, null, `[Ресурс](<${url}> "kvantolingo:image")`));
+    expect(html).not.toContain("Скопировать адрес");
+    expect(html).not.toContain('href="javascript:');
+  });
+});
+
 describe("Markdown highlights", () => {
   it.each([
     ["plain paragraph", "==Открой ссылку.=="],

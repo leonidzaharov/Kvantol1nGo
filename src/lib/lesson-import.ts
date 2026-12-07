@@ -10,6 +10,7 @@
 
 import { normalizeTheoryHtml } from "@/lib/lesson-content";
 import { parseLessonMarkdown, type LessonQuestionsImport } from "@/lib/lesson-document";
+import { protectMarkdownCode } from "./markdown-code";
 
 // Ссылка на картинку в markdown: ![alt](url) - извлекаем alt и url.
 // url бывает в угловых скобках, тогда внутри допускаются пробелы.
@@ -19,13 +20,16 @@ const IMAGE_LINK_RE =
 /** One row per source, even when the same image appears several times. */
 export function listTheoryImages(markdown: string): { source: string; alt: string; count: number }[] {
   const images = new Map<string, { source: string; alt: string; count: number }>();
-  for (const match of markdown.matchAll(IMAGE_LINK_RE)) {
-    const source = decodeUrl(match[2] ?? match[3] ?? "");
-    if (!source) continue;
-    const existing = images.get(source);
-    if (existing) existing.count++;
-    else images.set(source, { source, alt: match[1], count: 1 });
-  }
+  protectMarkdownCode(markdown, (prose) => {
+    for (const match of prose.matchAll(IMAGE_LINK_RE)) {
+      const source = decodeUrl(match[2] ?? match[3] ?? "");
+      if (!source) continue;
+      const existing = images.get(source);
+      if (existing) existing.count++;
+      else images.set(source, { source, alt: match[1], count: 1 });
+    }
+    return prose;
+  });
   return [...images.values()];
 }
 
@@ -46,12 +50,15 @@ function decodeUrl(raw: string): string {
 export function extractRelativeImagePaths(markdown: string): string[] {
   const seen = new Set<string>();
   const paths: string[] = [];
-  for (const match of markdown.matchAll(IMAGE_LINK_RE)) {
-    const url = decodeUrl(match[2] ?? match[3] ?? "");
-    if (!url || isExternalImageUrl(url) || seen.has(url)) continue;
-    seen.add(url);
-    paths.push(url);
-  }
+  protectMarkdownCode(markdown, (prose) => {
+    for (const match of prose.matchAll(IMAGE_LINK_RE)) {
+      const url = decodeUrl(match[2] ?? match[3] ?? "");
+      if (!url || isExternalImageUrl(url) || seen.has(url)) continue;
+      seen.add(url);
+      paths.push(url);
+    }
+    return prose;
+  });
   return paths;
 }
 
@@ -64,14 +71,14 @@ export function rewriteImageLinks(
   markdown: string,
   urlMap: Map<string, string>,
 ): string {
-  return markdown.replace(
+  return protectMarkdownCode(markdown, (prose) => prose.replace(
     IMAGE_LINK_RE,
     (all, alt: string, bracketed: string | undefined, bare: string | undefined, title: string | undefined) => {
       const url = decodeUrl(bracketed ?? bare ?? "");
       const uploaded = urlMap.get(url);
       return uploaded ? `![${alt}](${uploaded}${title === undefined ? "" : ` "${title}"`})` : all;
     },
-  );
+  ));
 }
 
 /** Уроки в комплектах обычно один .md; если их несколько, берём с наибольшим числом картинок. */

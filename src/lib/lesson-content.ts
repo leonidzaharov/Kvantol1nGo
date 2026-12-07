@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { protectMarkdownCode } from "./markdown-code";
 
 // ============================================================
 // Формат Lesson.content (JSON-строка в БД).
@@ -83,14 +84,14 @@ export const LessonQuestionSchema = z.preprocess((raw) => {
  * выкидываются, картинка масштабируется по ширине контейнера.
  */
 export function normalizeLessonImages(markdown: string): string {
-  return markdown.replace(/<img\b[^>]*>/gi, (tag) => {
+  return protectMarkdownCode(markdown, (prose) => prose.replace(/<img\b[^>]*>/gi, (tag) => {
     const src = tag.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     const url = src?.[1] ?? src?.[2] ?? src?.[3];
     if (!url || /^\s*javascript:/i.test(url)) return "";
     const alt = tag.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
     const altText = (alt?.[1] ?? alt?.[2] ?? "").replace(/[[\]]/g, "");
     return `![${altText}](${url})`;
-  });
+  }));
 }
 
 /**
@@ -104,49 +105,46 @@ export function normalizeLessonImages(markdown: string): string {
  * не трогаем — в них HTML может быть учебным примером.
  */
 export function normalizeTheoryHtml(markdown: string): string {
-  const protectedChunks: string[] = [];
-  const protect = (chunk: string) =>
-    `\u0000${protectedChunks.push(chunk) - 1}\u0000`;
-  let text = markdown
-    .replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, protect)
-    .replace(/`[^`\n]+`/g, protect);
+  return protectMarkdownCode(markdown, (prose) => {
+    let text = prose;
 
-  if (/<[a-z]/i.test(text)) {
-    const inline = (html: string) =>
-      html
-        .replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, "==$1==")
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<\/p>/gi, "\n\n")
-        .replace(/<\/?[a-z][a-z0-9-]*\b[^>]*>/gi, "")
-        .trim();
+    if (/<[a-z]/i.test(text)) {
+      const inline = (html: string) =>
+        html
+          .replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, "==$1==")
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<\/p>/gi, "\n\n")
+          .replace(/<\/?[a-z][a-z0-9-]*\b[^>]*>/gi, "")
+          .trim();
 
-    text = text
-      .replace(
-        /<div\b[^>]*class\s*=\s*["'][^"']*\bfact\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi,
-        (_all, inner: string) => {
-          const heading = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(inner);
-          const title = heading
-            ? inline(heading[1] ?? "").replace(/^(?:🟨|\s)+/u, "")
-            : "";
-          const body = inline(inner.replace(heading?.[0] ?? "", ""));
-          const head = title ? ` **${title}**` : "";
-          return `\n\n${[`[!важно]${head}`, ...(body ? ["", body] : [])]
-            .join("\n")
-            .split("\n")
-            .map((line) => (line.trim() === "" ? ">" : `> ${line}`))
-            .join("\n")}\n\n`;
-        },
-      )
-      .replace(/<figure\b[^>]*>([\s\S]*?)<\/figure>/gi, (_all, inner: string) => {
-        const img = /<img\b[^>]*>/i.exec(inner);
-        return img ? `\n\n${normalizeLessonImages(img[0])}\n\n` : "";
-      })
-      .replace(/<img\b[^>]*>/gi, (tag) => `\n\n${normalizeLessonImages(tag)}\n\n`)
-      .replace(/<\/?div\b[^>]*>/gi, "\n\n");
-    text = inline(text).replace(/\n{3,}/g, "\n\n");
-  }
+      text = text
+        .replace(
+          /<div\b[^>]*class\s*=\s*["'][^"']*\bfact\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi,
+          (_all, inner: string) => {
+            const heading = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i.exec(inner);
+            const title = heading
+              ? inline(heading[1] ?? "").replace(/^(?:🟨|\s)+/u, "")
+              : "";
+            const body = inline(inner.replace(heading?.[0] ?? "", ""));
+            const head = title ? ` **${title}**` : "";
+            return `\n\n${[`[!важно]${head}`, ...(body ? ["", body] : [])]
+              .join("\n")
+              .split("\n")
+              .map((line) => (line.trim() === "" ? ">" : `> ${line}`))
+              .join("\n")}\n\n`;
+          },
+        )
+        .replace(/<figure\b[^>]*>([\s\S]*?)<\/figure>/gi, (_all, inner: string) => {
+          const img = /<img\b[^>]*>/i.exec(inner);
+          return img ? `\n\n${normalizeLessonImages(img[0])}\n\n` : "";
+        })
+        .replace(/<img\b[^>]*>/gi, (tag) => `\n\n${normalizeLessonImages(tag)}\n\n`)
+        .replace(/<\/?div\b[^>]*>/gi, "\n\n");
+      text = inline(text).replace(/\n{3,}/g, "\n\n");
+    }
 
-  return text.replace(/\u0000(\d+)\u0000/g, (_all, i: string) => protectedChunks[Number(i)] ?? "");
+    return text;
+  });
 }
 
 export const LessonContentSchema = z.object({

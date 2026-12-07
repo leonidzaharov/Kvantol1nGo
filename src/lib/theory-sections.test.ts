@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { splitTheoryIntoSections } from "./theory-sections";
 
 describe("splitTheoryIntoSections", () => {
+  it("не разрезает длинное ограждение на экраны по заголовкам внутри примера", () => {
+    const markdown = '## Шаг\n\n````markdown\n```html\n<img src="image.png">\n## Пример внутри кода\n````\n\n## Проверка\nТекст';
+    const sections = splitTheoryIntoSections(markdown);
+    expect(sections.map(section => section.title)).toEqual(["Шаг", "Проверка"]);
+    expect(sections[0].markdown).toContain('## Пример внутри кода\n````');
+  });
   it("делит длинный Scratch-урок по H1", () => {
     const result = splitTheoryIntoSections(
       "# Введение\nТекст\n\n# 1. Фон\nШаг один\n\n# 2. Спрайт\nШаг два",

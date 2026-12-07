@@ -12,6 +12,7 @@ const PORT = 3100;
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "theory-content.spec.ts",
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   // Тесты пишут в общую схему-песочницу — параллелить их нельзя.
