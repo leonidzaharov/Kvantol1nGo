@@ -9,6 +9,9 @@ import { defineConfig, devices } from "@playwright/test";
 // см. e2e/sandbox.ts) и на порту 3100 — чтобы не мешать твоему обычному
 // dev-серверу на 3000 и не трогать живые данные учеников.
 const PORT = 3100;
+// verify:ci already builds .next before running browser tests. In CI all
+// routes must be ready, without dev compilation returning a transient 404.
+const production = !!process.env.CI;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -33,8 +36,10 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 
   webServer: {
-    command: `next dev --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
+    command: `next ${production ? "start" : "dev"} --port ${PORT}`,
+    // Playwright starts webServer before globalSetup. Health checks must not
+    // read application tables while the e2e schema is being recreated.
+    url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,
     env: {
@@ -43,7 +48,9 @@ export default defineConfig({
       // E2E is our staging environment: it checks the deliberately more
       // contrasty test palette while Production and localhost stay bright.
       KVANTO_DEPLOYMENT_ENV: "staging",
-      KVANTOLINGO_E2E: "1",
+      // next start uses the .next build produced by verify:ci. Local next dev
+      // keeps its separate .next-e2e directory and does not contend with :3000.
+      KVANTOLINGO_E2E: production ? "0" : "1",
     },
   },
 });

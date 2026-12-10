@@ -37,8 +37,8 @@ async function loginStudent(page: Page) {
 async function openSubmission(page: Page, assignmentId: number) {
   const href = await page.getByRole("link", { name: "Проверить" }).getAttribute("href");
   expect(href).toMatch(new RegExp(`^/admin/review-assignments/${assignmentId}/review/\\d+$`));
-  // E2E крутится на next dev: первый запрос к ещё не скомпилированному
-  // маршруту изредка отдаёт 404, пока Turbopack его собирает. Повторяем.
+  // В CI маршрут уже собран. Повторы нужны только локальному next dev,
+  // где первый запрос может попасть на ещё компилирующуюся страницу.
   await expect
     .poll(async () => (await page.goto(href!))?.status(), { timeout: 30_000 })
     .toBe(200);

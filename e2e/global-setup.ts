@@ -4,9 +4,9 @@ import path from "node:path";
 
 import { createSandbox } from "./sandbox";
 
-// Поднимаем схему-песочницу ДО старта dev-сервера (Playwright запускает
-// webServer уже после global setup). Id созданного урока кладём в файл —
-// спеки читают его оттуда.
+// Поднимаем схему-песочницу до запуска тестов. webServer Playwright уже
+// запущен, но проверяет только /api/health, без чтения таблиц приложения.
+// Id созданного урока кладём в файл, спеки читают его оттуда.
 export default async function globalSetup() {
   console.log("\n[e2e] Готовлю схему-песочницу…");
   const fixtures = await createSandbox();
