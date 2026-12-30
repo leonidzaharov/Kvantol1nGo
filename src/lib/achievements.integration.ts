@@ -20,6 +20,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { saveCategory } from "@/lib/actions/categories";
+import { HTML_ROUTE_CODE } from "@/lib/html-route";
 import { revokeAchievement } from "@/lib/actions/achievements";
 import { advanceAchievements } from "@/lib/achievements";
 import { prisma } from "@/lib/db";
@@ -79,6 +81,66 @@ afterAll(async () => {
 });
 
 describe("advanceAchievements + PostgreSQL", () => {
+  it("выдаёт Мастера разметки только за полный HTML и платит один раз", async () => {
+    const student = await createStudent();
+    const other = await createCategoryWithLessons(0);
+    const where = { code: HTML_ROUTE_CODE };
+    const form = new FormData();
+    form.set("name", " html ");
+    form.set("icon", "📚");
+    form.set("track", "intro");
+    await expect(saveCategory(null, form)).rejects.toThrow("NEXT_REDIRECT:");
+    const html = await prisma.category.findFirstOrThrow({ where: { name: "html" } });
+    try {
+      const award = await prisma.achievement.findUniqueOrThrow({ where });
+      expect(award).toMatchObject({
+        title: "Мастер разметки",
+        metric: "category_completed",
+        rarity: "epic",
+        rewardCurrency: 8,
+        isActive: true,
+        categoryId: html.id,
+      });
+      await prisma.lesson.createMany({
+        data: ["Теги", "Ссылки"].map((title) => ({
+          title, content: "[]", isPublished: true, categoryId: html.id,
+        })),
+      });
+      const complete = async (categoryId: number, count: number) => {
+        const cards = await advanceAchievements(student.id, {
+          completedLessons: 1 + count,
+          categoryId,
+          categoryCompletedLessons: count,
+          level: 1,
+          perfectDelta: 0,
+        });
+        return cards.filter((card) => card.code === HTML_ROUTE_CODE);
+      };
+      const balance = async () =>
+        (await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).currency;
+      expect(await complete(other.id, 1)).toHaveLength(0);
+      expect(await complete(html.id, 1)).toHaveLength(0);
+      const before = await balance();
+      expect(await complete(html.id, 2)).toMatchObject([
+        { rarity: "epic", rewardCurrency: 8, courseAward: true },
+      ]);
+      const grant = { userId_achievementId: { userId: student.id, achievementId: award.id } };
+      expect(await prisma.userAchievement.findUnique({ where: grant })).toMatchObject({
+        isUnlocked: true, notifiedAt: null,
+      });
+      expect(await complete(html.id, 2)).toHaveLength(0);
+      expect(await balance()).toBe(before + 8);
+
+      await prisma.achievement.update({ where, data: { isActive: false } });
+      form.set("id", String(html.id));
+      await expect(saveCategory(null, form)).rejects.toThrow("NEXT_REDIRECT:");
+      expect(await prisma.achievement.findUnique({ where })).toMatchObject({ isActive: false });
+    } finally {
+      await prisma.achievement.update({ where, data: { isActive: false, categoryId: null } });
+      await prisma.lesson.deleteMany({ where: { categoryId: html.id } });
+      await prisma.category.delete({ where: { id: html.id } });
+    }
+  }, 60_000);
 
   it("не открывает «курс пройден», пока в курсе есть непройденные черновики", { timeout: 60_000 }, async () => {
     const category = await createCategoryWithLessons(1);

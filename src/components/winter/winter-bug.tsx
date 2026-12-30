@@ -4,9 +4,11 @@ import { drawBug } from "./sprite";
 export function WinterBug({
   size = 38,
   live = false,
+  autoPlay = live,
 }: {
   size?: number;
   live?: boolean;
+  autoPlay?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const play = useRef(() => {});
@@ -92,7 +94,7 @@ export function WinterBug({
       };
       id = requestAnimationFrame(tick);
     };
-    const auto = setTimeout(run, 470);
+    const auto = autoPlay ? setTimeout(run, 470) : undefined;
     play.current = () => {
       clearTimeout(auto);
       run();
@@ -112,7 +114,7 @@ export function WinterBug({
       document.removeEventListener("visibilitychange", cancel);
       reduced.removeEventListener("change", cancel);
     };
-  }, [live, size]);
+  }, [live, size, autoPlay]);
   const icon = (
     <canvas
       width={96}
@@ -132,7 +134,7 @@ export function WinterBug({
     <button
       type="button"
       className="cursor-pointer"
-      aria-label="Баг Мороз. Повторить полёт"
+      aria-label={autoPlay ? "Баг Мороз. Повторить полёт" : "Повторить полёт жука"}
       onClick={() => play.current()}
     >
       {icon}

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import type { Prisma } from "@/generated/prisma";
+import { HTML_ROUTE_CODE } from "@/lib/html-route";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { prisma } from "@/lib/db";
 import { IdSchema, parse, requireAdmin } from "@/lib/server-guard";
@@ -21,7 +23,31 @@ const CategoryFieldsSchema = z.object({
   track: z.enum(["intro", "advanced", "project"]),
 });
 
+// Курс может появиться позже самой награды. У уже привязанной
+// ачивки сохраняем выбор курса и настройки наставника.
+async function bindHtmlAchievement(
+  tx: Prisma.TransactionClient,
+  category: { id: number; name: string },
+) {
+  if (category.name.trim().toLowerCase() !== "html") return;
+  const matches = await tx.category.count({
+    where: { name: { equals: "HTML", mode: "insensitive" } },
+  });
+  if (matches !== 1) return;
+  await tx.achievement.updateMany({
+    where: {
+      code: HTML_ROUTE_CODE,
+      metric: "category_completed",
+      categoryId: null,
+      isActive: false,
+    },
+    data: { categoryId: category.id, isActive: true },
+  });
+}
+
 function revalidateCategoryPages() {
+  revalidatePath("/admin/achievements");
+  revalidatePath("/achievements");
   revalidatePath("/courses");
   revalidatePath("/learn");
   revalidatePath("/admin/categories");
@@ -61,6 +87,7 @@ export async function saveCategory(
   if (id === null) {
     const created = await prisma.$transaction(async (tx) => {
       const category = await tx.category.create({ data });
+      await bindHtmlAchievement(tx, category);
       await recordAdminAudit(tx, {
         actorId,
         action: "created",
@@ -75,6 +102,7 @@ export async function saveCategory(
   } else {
     await prisma.$transaction(async (tx) => {
       const category = await tx.category.update({ where: { id }, data });
+      await bindHtmlAchievement(tx, category);
       await tx.categoryGroupAssignment.deleteMany({
         where: { categoryId: id, group: { track: { not: data.track } } },
       });

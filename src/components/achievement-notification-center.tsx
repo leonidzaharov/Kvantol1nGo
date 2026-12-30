@@ -6,6 +6,7 @@ import { acknowledgeAchievementNotifications } from "@/lib/actions/achievements"
 import type { UnlockedAchievement } from "@/lib/achievements";
 
 import { AchievementToastStack } from "./AchievementToast";
+import { visibleAwards } from "./award-motion/motion";
 
 export function AchievementNotificationCenter({
   initialAchievements,
@@ -14,7 +15,7 @@ export function AchievementNotificationCenter({
 }) {
   const [queue, setQueue] = useState(initialAchievements);
   const acknowledged = useRef(new Set<number>());
-  const visible = queue.slice(0, 3);
+  const visible = visibleAwards(queue);
   const visibleIds = visible.map((achievement) => achievement.id).join(",");
 
   useEffect(() => {
@@ -38,6 +39,6 @@ export function AchievementNotificationCenter({
   }, []);
 
   return (
-    <AchievementToastStack achievements={visible} onDismiss={dismiss} />
+    <AchievementToastStack achievements={queue} onDismiss={dismiss} />
   );
 }

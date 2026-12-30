@@ -1,5 +1,7 @@
 import { WINTER_CODE, visibleAchievements } from "@/lib/winter";
 import { WinterBug } from "@/components/winter/winter-bug";
+import { AwardIcon } from "@/components/award-motion/award-icon";
+import { AwardButton } from "@/components/award-motion/award-button";
 import { Check, Lock, Star, Trophy } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { AchievementRarity } from "@/generated/prisma";
@@ -27,6 +29,7 @@ type AchievementCard = {
   isUnlocked: boolean;
   unlockedAt: Date | null;
   isShowcased: boolean;
+  pendingCourse: boolean;
 };
 
 export default async function AchievementsPage() {
@@ -46,7 +49,7 @@ export default async function AchievementsPage() {
         category: { select: { _count: { select: { lessons: true } } } },
         users: {
           where: { userId },
-          select: { progress: true, isUnlocked: true, unlockedAt: true },
+          select: { progress: true, isUnlocked: true, unlockedAt: true, notifiedAt: true },
         },
       },
     }),
@@ -84,9 +87,12 @@ export default async function AchievementsPage() {
       isUnlocked,
       unlockedAt: row?.unlockedAt ?? null,
       isShowcased: user?.showcaseAchievementId === a.id,
+      pendingCourse: a.metric === "category_completed" && isUnlocked && row?.notifiedAt === null,
     };
   });
 
+  // Одна премьера за посещение, остальные награды не отмечаем просмотренными.
+  const premiere = cards.find((card) => card.pendingCourse);
   const unlockedCount = cards.filter((c) => c.isUnlocked).length;
   const totalCount = cards.length;
 
@@ -109,14 +115,14 @@ export default async function AchievementsPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
-          <AchievementCardView key={card.id} card={card} />
+          <AchievementCardView key={card.id} card={card} premiere={card === premiere} />
         ))}
       </div>
     </div>
   );
 }
 
-function AchievementCardView({ card }: { card: AchievementCard }) {
+function AchievementCardView({ card, premiere }: { card: AchievementCard; premiere: boolean }) {
   // Секретная и не открытая: ни названия, ни описания, ни прогресса —
   // только интрига.
   if (card.isSecret) {
@@ -161,10 +167,24 @@ function AchievementCardView({ card }: { card: AchievementCard }) {
         <div
           className="achievement-emblem achievement-rarity-label"
         >
-          {card.code === WINTER_CODE ? (
-            <WinterBug size={50} />
+          {card.isUnlocked && card.code === WINTER_CODE ? (
+            <WinterBug size={50} live autoPlay={false} />
+          ) : card.isUnlocked ? (
+            <span className="text-4xl">
+              <AwardButton
+                showPlay
+                auto={premiere}
+                pendingId={card.pendingCourse ? card.id : undefined}
+                code={card.code}
+                icon={card.icon}
+                title={card.title}
+                rarity={card.rarity}
+              />
+            </span>
           ) : card.icon ? (
-            <span className="text-4xl" aria-hidden="true">{card.icon}</span>
+            <span className="text-4xl" aria-hidden="true">
+              <AwardIcon code={card.code} icon={card.icon} />
+            </span>
           ) : (
             <Trophy className="h-9 w-9" aria-hidden="true" />
           )}

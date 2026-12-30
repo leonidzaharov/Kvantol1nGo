@@ -1,5 +1,6 @@
 import { WINTER_CODE, visibleAchievements } from "@/lib/winter";
 import { WinterBug } from "@/components/winter/winter-bug";
+import { AwardButton } from "@/components/award-motion/award-button";
 import { pixelExchangeSummary } from "@/lib/pixel-economy";
 import { StudentAvatar } from "@/components/student-avatar";
 import { AvatarPicker } from "@/components/avatar-picker";
@@ -107,7 +108,16 @@ export async function ProfileView({
             <span className="text-xl">
               {user.showcaseAchievement.code === WINTER_CODE ? (
                 <WinterBug live size={46} />
-              ) : user.showcaseAchievement.icon ?? "🏆"}
+              ) : (
+                <AwardButton
+                  code={user.showcaseAchievement.code}
+                  icon={user.showcaseAchievement.icon}
+                  title={user.showcaseAchievement.title}
+                  rarity={user.showcaseAchievement.rarity}
+                  profile
+                  auto
+                />
+              )}
             </span>
             <span className="achievement-rarity-accent text-sm font-bold">
               {user.showcaseAchievement.title}
@@ -168,7 +178,20 @@ export async function ProfileView({
                 data-state="unlocked"
                 title={achievement.description}
               >
-                <span className="text-base">{achievement.code === WINTER_CODE ? <WinterBug size={32} /> : achievement.icon ?? "🏆"}</span>
+                <span className="text-base">
+                  {achievement.code === WINTER_CODE ? (
+                    <WinterBug size={32} live autoPlay={false} />
+                  ) : (
+                    <AwardButton
+                      profile
+                      compact
+                      code={achievement.code}
+                      icon={achievement.icon}
+                      title={achievement.title}
+                      rarity={achievement.rarity}
+                    />
+                  )}
+                </span>
                 {achievement.title}
               </span>
             ))}

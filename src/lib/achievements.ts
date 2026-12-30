@@ -15,11 +15,13 @@ export type { AchievementContext } from "@/lib/achievements-logic";
  */
 export type UnlockedAchievement = {
   id: number;
+  code: string | null;
   title: string;
   description: string;
   icon: string | null;
   rarity: AchievementRarity;
   rewardCurrency: number;
+  courseAward?: boolean;
 };
 
 /**
@@ -114,6 +116,9 @@ async function applyProgress(
 
     const now = new Date();
 
+    // Курсовую сцену ученик увидит при открытии коллекции.
+    const courseAward = achievement.metric === "category_completed";
+    const notifiedAt = outcome.willUnlock && !courseAward ? now : null;
     await tx.userAchievement.upsert({
       where: { userId_achievementId: { userId, achievementId } },
       create: {
@@ -122,13 +127,13 @@ async function applyProgress(
         progress: outcome.progress,
         isUnlocked: outcome.willUnlock,
         unlockedAt: outcome.willUnlock ? now : null,
-        notifiedAt: outcome.willUnlock ? now : null,
+        notifiedAt,
       },
       update: {
         progress: outcome.progress,
         isUnlocked: outcome.willUnlock,
         unlockedAt: outcome.willUnlock ? now : null,
-        notifiedAt: outcome.willUnlock ? now : null,
+        notifiedAt,
       },
     });
 
@@ -143,11 +148,13 @@ async function applyProgress(
 
     return {
       id: achievement.id,
+      code: achievement.code,
       title: achievement.title,
       description: achievement.description,
       icon: achievement.icon,
       rarity: achievement.rarity,
       rewardCurrency: achievement.rewardCurrency,
+      courseAward,
     };
   });
 }

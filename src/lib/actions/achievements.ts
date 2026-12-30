@@ -294,11 +294,11 @@ export async function revokeAchievement(formData: FormData): Promise<void> {
 
 export async function acknowledgeAchievementNotifications(
   achievementIds: number[],
-): Promise<void> {
+): Promise<number> {
   const userId = await requireUser();
   const ids = parse(z.array(IdSchema).min(1).max(3), achievementIds);
 
-  await prisma.userAchievement.updateMany({
+  const { count } = await prisma.userAchievement.updateMany({
     where: {
       userId,
       achievementId: { in: ids },
@@ -307,6 +307,7 @@ export async function acknowledgeAchievementNotifications(
     },
     data: { notifiedAt: new Date() },
   });
+  return count;
 }
 
 /**

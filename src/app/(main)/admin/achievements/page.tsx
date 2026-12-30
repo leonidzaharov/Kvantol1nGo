@@ -1,4 +1,6 @@
 import { WINTER_CODE } from "@/lib/winter";
+import { HTML_ROUTE_CODE } from "@/lib/html-route";
+import { AwardButton } from "@/components/award-motion/award-button";
 import { WinterPanel } from "./winter-panel";
 import Link from "next/link";
 import { Plus, Trophy } from "lucide-react";
@@ -116,7 +118,7 @@ export default async function AdminAchievementsPage() {
               const condition =
                 a.metric === "category_completed"
                   ? `${METRIC_LABELS[a.metric]}: ${
-                      a.category?.name ?? "курс удалён"
+                      a.category?.name ?? (a.code === HTML_ROUTE_CODE ? "выбери курс HTML" : "курс удалён")
                     } (${target} ур.)`
                   : `${METRIC_LABELS[a.metric]}: ${target}`;
 
@@ -124,14 +126,14 @@ export default async function AdminAchievementsPage() {
                 <li
                   key={a.id}
                   className={cn(
-                    "flex items-center gap-x-4 rounded-2xl border-2 p-4",
+                    "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 p-4",
                     a.isActive ? "border-neutral-200" : "border-dashed border-neutral-200 opacity-60",
                   )}
                 >
                   <span className="w-10 shrink-0 text-center text-2xl">
-                    {a.icon ?? "🏆"}
+                    <AwardButton code={a.code} icon={a.icon} title={a.title} rarity={a.rarity} showPlay />
                   </span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
                     <p className="truncate font-bold text-neutral-700">
                       {a.title}
                       <span

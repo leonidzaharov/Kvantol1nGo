@@ -27,7 +27,7 @@ const MainLayout = async ({ children }: PropsWithChildren) => {
           userId,
           isUnlocked: true,
           notifiedAt: null,
-          achievement: { isActive: true },
+          achievement: { isActive: true, metric: { not: "category_completed" } },
         },
         orderBy: { unlockedAt: "asc" },
         take: 30,
@@ -35,6 +35,7 @@ const MainLayout = async ({ children }: PropsWithChildren) => {
           achievement: {
             select: {
               id: true,
+              code: true,
               title: true,
               description: true,
               icon: true,
