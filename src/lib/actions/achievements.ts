@@ -1,5 +1,6 @@
 "use server";
 
+import { ordinaryAchievement } from "@/lib/winter";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -141,7 +142,7 @@ export async function saveAchievement(
     const achievement =
       id === null
         ? await tx.achievement.create({ data })
-        : await tx.achievement.update({ where: { id }, data });
+        : await tx.achievement.update({ where: { id, ...ordinaryAchievement }, data });
     await recordAdminAudit(tx, {
       actorId,
       action: id === null ? "created" : "updated",
@@ -166,7 +167,7 @@ export async function deleteAchievement(formData: FormData): Promise<void> {
   const id = parse(z.coerce.number().pipe(IdSchema), formData.get("id"));
 
   await prisma.$transaction(async (tx) => {
-    const achievement = await tx.achievement.delete({ where: { id } });
+    const achievement = await tx.achievement.delete({ where: { id, ...ordinaryAchievement } });
     await recordAdminAudit(tx, {
       actorId,
       action: "deleted",
@@ -251,7 +252,7 @@ export async function revokeAchievement(formData: FormData): Promise<void> {
   const revoked = await prisma.$transaction(async (tx) => {
     const [achievement, student] = await Promise.all([
       tx.achievement.findUnique({
-        where: { id: achievementId },
+        where: { id: achievementId, ...ordinaryAchievement },
         select: { title: true },
       }),
       tx.user.findFirst({

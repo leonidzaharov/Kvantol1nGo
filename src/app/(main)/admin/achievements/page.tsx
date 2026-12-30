@@ -1,3 +1,5 @@
+import { WINTER_CODE } from "@/lib/winter";
+import { WinterPanel } from "./winter-panel";
 import Link from "next/link";
 import { Plus, Trophy } from "lucide-react";
 
@@ -17,7 +19,7 @@ import { METRIC_LABELS } from "./metric-labels";
 export default async function AdminAchievementsPage() {
   await requireAdminOr404();
 
-  const [achievements, students] = await Promise.all([
+  const [allAchievements, students] = await Promise.all([
     prisma.achievement.findMany({
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       include: {
@@ -47,6 +49,8 @@ export default async function AdminAchievementsPage() {
     }),
   ]);
 
+  const gift = allAchievements.find((item) => item.code === WINTER_CODE);
+  const achievements = allAchievements.filter((item) => item.code !== WINTER_CODE);
   const manualAchievements = achievements
     .filter((achievement) => achievement.metric === "manual_award" && achievement.isActive)
     .map((achievement) => ({
@@ -81,6 +85,8 @@ export default async function AdminAchievementsPage() {
             </Button>
           </div>
         </div>
+
+        <WinterPanel enabled={gift?.isActive ?? false} count={gift?._count.users ?? 0} />
 
         {manualAchievements.length > 0 && students.length > 0 && (
           <ManualAwardPanel

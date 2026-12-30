@@ -1,3 +1,4 @@
+import { WINTER_CODE } from "@/lib/winter";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -17,7 +18,11 @@ import { Header } from "./header";
 import { UnitBanner } from "./unit-banner";
 import { LessonButton } from "./lesson-button";
 
-export default async function LearnPage() {
+export default async function LearnPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ skipGift?: string }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/");
@@ -26,6 +31,18 @@ export default async function LearnPage() {
   const context = await getLearningContext(userId);
   if (!context) {
     redirect("/api/orphan-signout");
+  }
+
+  if (!context.isAdmin && (await searchParams).skipGift !== "1") {
+    const greeting = await prisma.achievement.findFirst({
+      where: {
+        code: WINTER_CODE,
+        isActive: true,
+        users: { none: { userId, isUnlocked: true } },
+      },
+      select: { id: true },
+    });
+    if (greeting) redirect("/holiday");
   }
 
   // Активный курс — из cookie. Если cookie ещё нет (первый вход, другой

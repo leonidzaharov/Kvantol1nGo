@@ -46,6 +46,7 @@
     "clsx": "^2.1.1",
     "codemirror": "^6.0.2",
     "dotenv": "^17.4.2",
+    "gsap": "3.12.7",
     "lucide-react": "^1.21.0",
     "mdast-util-highlight-mark": "^1.2.2",
     "micromark-extension-highlight-mark": "^1.2.0",

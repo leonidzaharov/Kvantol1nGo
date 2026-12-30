@@ -1,3 +1,4 @@
+import { ordinaryAchievement } from "./winter";
 import type { Prisma } from "@/generated/prisma";
 
 export type ManualAwardResult = "awarded" | "already" | "invalid";
@@ -16,6 +17,7 @@ export async function awardManualAchievementInTransaction(
     tx.achievement.findFirst({
       where: {
         id: achievementId,
+        ...ordinaryAchievement,
         metric: "manual_award",
         isActive: true,
       },

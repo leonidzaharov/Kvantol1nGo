@@ -1,3 +1,5 @@
+import { WINTER_CODE, visibleAchievements } from "@/lib/winter";
+import { WinterBug } from "@/components/winter/winter-bug";
 import { pixelExchangeSummary } from "@/lib/pixel-economy";
 import { StudentAvatar } from "@/components/student-avatar";
 import { AvatarPicker } from "@/components/avatar-picker";
@@ -45,6 +47,7 @@ export async function ProfileView({
               title: true,
               description: true,
               icon: true,
+              code: true,
               rarity: true,
             },
           },
@@ -53,7 +56,7 @@ export async function ProfileView({
       prisma.userLessonProgress.count({ where: { userId, isCompleted: true } }),
       // Открытые ачивки — полоска трофеев. Выключенные наставником не светим.
       prisma.userAchievement.findMany({
-        where: { userId, isUnlocked: true, achievement: { isActive: true } },
+        where: { userId, isUnlocked: true, achievement: visibleAchievements(userId) },
         orderBy: { unlockedAt: "desc" },
         select: {
           achievement: {
@@ -62,12 +65,13 @@ export async function ProfileView({
               title: true,
               description: true,
               icon: true,
+              code: true,
               rarity: true,
             },
           },
         },
       }),
-      prisma.achievement.count({ where: { isActive: true } }),
+      prisma.achievement.count({ where: visibleAchievements(userId) }),
     ]);
 
   if (!user) {
@@ -101,7 +105,9 @@ export async function ProfileView({
             title={user.showcaseAchievement.description}
           >
             <span className="text-xl">
-              {user.showcaseAchievement.icon ?? "🏆"}
+              {user.showcaseAchievement.code === WINTER_CODE ? (
+                <WinterBug live size={46} />
+              ) : user.showcaseAchievement.icon ?? "🏆"}
             </span>
             <span className="achievement-rarity-accent text-sm font-bold">
               {user.showcaseAchievement.title}
@@ -162,7 +168,7 @@ export async function ProfileView({
                 data-state="unlocked"
                 title={achievement.description}
               >
-                <span className="text-base">{achievement.icon ?? "🏆"}</span>
+                <span className="text-base">{achievement.code === WINTER_CODE ? <WinterBug size={32} /> : achievement.icon ?? "🏆"}</span>
                 {achievement.title}
               </span>
             ))}

@@ -1,3 +1,5 @@
+import { WINTER_CODE, visibleAchievements } from "@/lib/winter";
+import { WinterBug } from "@/components/winter/winter-bug";
 import { Check, Lock, Star, Trophy } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { AchievementRarity } from "@/generated/prisma";
@@ -15,6 +17,7 @@ type AchievementCard = {
   title: string;
   description: string;
   icon: string | null;
+  code: string | null;
   targetValue: number;
   rewardCurrency: number;
   rarity: AchievementRarity;
@@ -37,7 +40,7 @@ export default async function AchievementsPage() {
   // Выключенные не показываем; прогресс пользователя подмешиваем join'ом.
   const [achievements, user] = await Promise.all([
     prisma.achievement.findMany({
-      where: { isActive: true },
+      where: visibleAchievements(userId),
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       include: {
         category: { select: { _count: { select: { lessons: true } } } },
@@ -68,6 +71,7 @@ export default async function AchievementsPage() {
       title: presentation.title,
       description: presentation.description,
       icon: a.icon,
+      code: a.code,
       // Цель категорийной ачивки — живое число уроков курса (как в движке).
       targetValue:
         a.metric === "category_completed"
@@ -157,7 +161,9 @@ function AchievementCardView({ card }: { card: AchievementCard }) {
         <div
           className="achievement-emblem achievement-rarity-label"
         >
-          {card.icon ? (
+          {card.code === WINTER_CODE ? (
+            <WinterBug size={50} />
+          ) : card.icon ? (
             <span className="text-4xl" aria-hidden="true">{card.icon}</span>
           ) : (
             <Trophy className="h-9 w-9" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { ordinaryAchievement } from "@/lib/winter";
 import { notFound } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export default async function EditAchievementPage({
 
   const [achievement, categories] = await Promise.all([
     prisma.achievement.findUnique({
-      where: { id: achievementId },
+      where: { id: achievementId, ...ordinaryAchievement },
       select: {
         id: true,
         title: true,

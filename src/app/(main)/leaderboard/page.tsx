@@ -1,3 +1,5 @@
+import { WINTER_CODE } from "@/lib/winter";
+import { WinterBug } from "@/components/winter/winter-bug";
 import { StudentAvatar } from "@/components/student-avatar";
 import { Crown, Medal } from "lucide-react";
 import Link from "next/link";
@@ -27,7 +29,7 @@ export default async function LeaderboardPage() {
       totalXp: true,
       // Ачивка-витрина — эмодзи рядом с именем.
       showcaseAchievement: {
-        select: { title: true, icon: true, rarity: true },
+        select: { title: true, icon: true, code: true, rarity: true },
       },
     },
     take: 10,
@@ -122,7 +124,7 @@ export default async function LeaderboardPage() {
                       data-state="unlocked"
                       title={u.showcaseAchievement.title}
                     >
-                      {u.showcaseAchievement.icon ?? "🏆"}
+                      {u.showcaseAchievement.code === WINTER_CODE ? <WinterBug size={28} /> : u.showcaseAchievement.icon ?? "🏆"}
                     </span>
                   )}
                   {isMe && (
